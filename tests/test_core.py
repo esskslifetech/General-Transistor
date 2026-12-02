@@ -1214,10 +1214,23 @@ def test_autoboot_policy_rewards_progress_and_masks_impossible_accel() -> None:
     assert search.summary()["successes"] >= 2
 
 
+class _SolidImage:
+    """Minimal PIL-compatible image for exercising frame_stats without Pillow."""
+
+    def __init__(self, width: int, height: int, color: tuple[int, int, int]) -> None:
+        self.size = (width, height)
+        self._color = color
+
+    def convert(self, mode: str) -> "_SolidImage":
+        assert mode == "RGB"
+        return self
+
+    def tobytes(self) -> bytes:
+        return bytes(self._color) * (self.size[0] * self.size[1])
+
+
 def test_autoboot_state_roundtrip_and_framebuffer_metrics() -> None:
     import tempfile
-
-    from PIL import Image
 
     from generaltransistor.autoboot import (AdaptiveBootSearch, BootConfig,
                                              BootOutcome, desktop_like,
@@ -1229,8 +1242,6 @@ def test_autoboot_state_roundtrip_and_framebuffer_metrics() -> None:
 
 
 def _autoboot_state_roundtrip_and_framebuffer_metrics(tmp_path: Path) -> None:
-    from PIL import Image
-
     from generaltransistor.autoboot import (AdaptiveBootSearch, BootConfig,
                                              BootOutcome, desktop_like,
                                              frame_stats)
@@ -1246,10 +1257,10 @@ def _autoboot_state_roundtrip_and_framebuffer_metrics(tmp_path: Path) -> None:
     assert loaded.stats[cfg[1].key].trials == 1
     assert loaded.stats[cfg[1].key].best_grade == 0.85
 
-    dark = frame_stats(Image.new("RGB", (16, 16), (0, 0, 0)), sample=1)
+    dark = frame_stats(_SolidImage(16, 16, (0, 0, 0)), sample=1)
     assert dark["nonblack"] == 0.0
     assert not desktop_like(dark)
-    bright = frame_stats(Image.new("RGB", (1280, 800), (200, 120, 40)), sample=8)
+    bright = frame_stats(_SolidImage(1280, 800, (200, 120, 40)), sample=8)
     assert bright["width"] == 1280 and bright["nonblack"] > 0.9
     assert desktop_like(bright) is False  # one flat colour is not a desktop
     assert bright["colors"] <= 2
