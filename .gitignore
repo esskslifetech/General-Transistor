@@ -1,0 +1,72 @@
+# --- build output ---------------------------------------------------------
+build/
+build2/
+*.obj
+*.o
+*.a
+*.lib
+*.dll
+*.so
+*.dylib
+*.exe
+*.pdb
+*.ilk
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+CMakeUserPresets.json
+
+# --- python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+.venv/
+venv/
+
+# --- generated artifacts --------------------------------------------------
+metrics.jsonl
+*.gtt
+!reports/trace.gtt
+*.bin
+*.log
+*.jsonl
+
+# Local / debug-only files at the repository root
+/make_test.py
+/tools_esp_probe.py
+/repro_pci.exe
+/test_popos.bin
+/test_x86.bin
+/pci_dbg.txt
+
+# Keep only the curated report assets that the README links to.
+reports/*
+!reports/ai.png
+!reports/robot.png
+!reports/super.png
+!reports/multi.png
+!reports/pattern.png
+!reports/vm.png
+!reports/vm.md
+!reports/edge.png
+!reports/popos_live_desktop.png
+!reports/sweep_cooling.png
+!reports/sweep_cooling.md
+!reports/report.md
+!reports/report.png
+!reports/pattern_report.md
+!reports/pattern_report.png
+!reports/trace.gtt
+
+# --- local / tool state ---------------------------------------------------
+.git.locked/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store

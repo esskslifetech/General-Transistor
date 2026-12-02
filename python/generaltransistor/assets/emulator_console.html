@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>General-Transistor &mdash; RV64IM Guest Console</title>
+<style>
+  :root {
+    --accent: #6ea8fe;
+    --bg: #0c0e13;
+    --panel: #14171f;
+    --edge: #262a36;
+    --txt: #d5dbe8;
+    --dim: #8a91a3;
+    --ok: #4fd08a;
+    --warn: #e5c07b;
+    --mono: "Cascadia Mono", "DejaVu Sans Mono", Consolas, monospace;
+    --sans: "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--sans);
+    color: var(--txt);
+    background: radial-gradient(1000px 700px at 70% -10%, rgba(110,168,254,.10), transparent 60%),
+                linear-gradient(160deg, #12141b 0%, #0c0e13 60%, #090a0e 100%);
+    display: flex; flex-direction: column;
+  }
+
+  header {
+    padding: 14px 20px 12px;
+    border-bottom: 1px solid var(--edge);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  }
+  header h1 { font-size: 16px; font-weight: 650; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  header .sub { font-size: 12px; color: var(--dim); }
+
+  /* prominent honesty banner */
+  .notice {
+    margin: 14px 20px 0;
+    padding: 10px 14px;
+    border: 1px solid var(--edge);
+    border-left: 3px solid var(--warn);
+    background: rgba(229,192,123,.07);
+    border-radius: 6px;
+    font-size: 12.5px; line-height: 1.55; color: var(--txt);
+  }
+  .notice b { color: var(--warn); }
+
+  main {
+    flex: 1; display: grid; grid-template-columns: 1fr 360px; gap: 16px;
+    padding: 16px 20px 20px; min-height: 0;
+  }
+  .panel {
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 8px;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .panel .head {
+    padding: 9px 13px; border-bottom: 1px solid var(--edge);
+    font-size: 12px; color: var(--dim); display: flex; justify-content: space-between; align-items: center;
+  }
+  .panel .head b { color: var(--txt); font-weight: 600; }
+
+  #console {
+    flex: 1; overflow: auto; padding: 13px 15px;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
+    color: #c6d0c9; white-space: pre-wrap; word-break: break-word;
+  }
+  #console .ok { color: var(--ok); }
+  #console .cyan { color: var(--accent); }
+  #console .warn { color: var(--warn); }
+
+  aside { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  #stats .grid { padding: 12px 14px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12.5px; }
+  #stats .k { color: var(--dim); }
+  #stats .v { text-align: right; font-variant-numeric: tabular-nums; }
+  #fabric .body { padding: 10px; background: #0a0c11; display: grid; place-items: center; }
+  #fabric img { width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; display: block; }
+  #fabric .cap { font-size: 11px; color: var(--dim); padding: 8px 12px 12px; line-height: 1.5; }
+
+  footer { padding: 0 20px 14px; font-size: 11px; color: #4c5361; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>General&#8209;Transistor <span>&mdash; Guest Console</span></h1>
+  <div class="sub" id="engineLine">engine: gt&#8209;hypervisor &middot; ISA: RV64IM</div>
+</header>
+
+<div class="notice">
+  <b>This is not Pop!_OS running.</b> Pop!_OS is an x86&#8209;64 Linux desktop; its kernel cannot execute
+  on the General&#8209;Transistor core (no long mode, UEFI, SSE/AVX, APIC or virtio).
+  The output below is a small <b>RV64IM test program</b> printing to a software console,
+  and the image on the right is the fabric&rsquo;s live thermal map. Nothing here emulates the real OS.
+</div>
+
+<main>
+  <section class="panel">
+    <div class="head"><span>guest program stdout</span><b id="wlName">&mdash;</b></div>
+    <div id="console">Connecting to the emulator console&hellip;</div>
+  </section>
+
+  <aside>
+    <section class="panel" id="stats">
+      <div class="head"><span>emulator / fabric metrics</span></div>
+      <div class="grid">
+        <span class="k">guest instructions</span><span class="v" id="guestInst">0</span>
+        <span class="k">render frame</span><span class="v" id="frameNo">0</span>
+        <span class="k">transistors</span><span class="v" id="fabricSize">&mdash;</span>
+        <span class="k">die clock</span><span class="v" id="clk">&mdash;</span>
+        <span class="k">peak junction</span><span class="v" id="temp">&mdash;</span>
+      </div>
+    </section>
+    <section class="panel" id="fabric">
+      <div class="head"><span>GT fabric die map</span></div>
+      <div class="body"><img id="frameImg" src="/frame.png" alt="fabric thermal die map" /></div>
+      <div class="cap">Live thermal map of the silicon fabric the emulator models. This is the only graphical
+      output GT actually produces for this workload.</div>
+    </section>
+  </aside>
+</main>
+
+<footer>General&#8209;Transistor emulator console &middot; rendered from a real RV64IM guest &amp; fabric model &middot; not a hosted operating system.</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function esc(s) { return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+function renderConsole(text) {
+  return text.split("\n").map((raw) => {
+    let line = esc(raw);
+    if (/^\[\s*OK\s*\]/.test(raw)) line = `<span class="ok">${line}</span>`;
+    else if (/^\[\s*\d+\.\d+\]/.test(raw)) line = `<span class="cyan">${line}</span>`;
+    else if (/FAILED|error|fail/i.test(raw)) line = `<span class="warn">${line}</span>`;
+    return line;
+  }).join("\n");
+}
+
+function fmtInt(v) {
+  v = Math.round(v || 0);
+  const s = [[1e12,"T"],[1e9,"G"],[1e6,"M"],[1e3,"K"]];
+  for (const [d, u] of s) if (v >= d) return (v / d).toFixed(2) + u;
+  return String(v);
+}
+function fmtShort(v) {
+  const s = [[1e15,"P"],[1e12,"T"],[1e9,"G"],[1e6,"M"],[1e3,"K"]];
+  for (const [d, u] of s) if (v >= d) return (v / d).toFixed(3) + u;
+  return String(v);
+}
+
+async function pollConsole() {
+  try {
+    const r = await fetch("/console.json", { cache: "no-store" });
+    const d = await r.json();
+    if (d.workload) $("wlName").textContent = "workload: " + d.workload;
+    const data = d.data || {};
+    if (data.guest_instructions !== undefined) $("guestInst").textContent = fmtInt(data.guest_instructions);
+    $("console").innerHTML = renderConsole(d.console || "") + "\n<span class='cyan'>[ guest still running &mdash; no OS was booted ]</span>";
+    $("console").scrollTop = $("console").scrollHeight;
+  } catch (e) { /* keep last frame */ }
+}
+
+async function pollState() {
+  try {
+    const r = await fetch("/state.json", { cache: "no-store" });
+    const m = await r.json();
+    $("frameNo").textContent = m.frame ?? 0;
+    const f = m.fabric || {}, c = m.clock || {}, t = m.thermal || {};
+    if (f.total_transistors) $("fabricSize").textContent = fmtShort(f.total_transistors) + " trs";
+    if (c.ghz) $("clk").textContent = c.ghz.toFixed(2) + " GHz";
+    if (t.max_c) $("temp").textContent = t.max_c.toFixed(1) + " \u00b0C";
+    const img = $("frameImg");
+    if (!img.dataset.loading) {
+      img.dataset.loading = "1";
+      img.onload = img.onerror = () => { img.dataset.loading = ""; };
+      img.src = "/frame.png?f=" + (m.frame ?? 0) + "&r=" + Date.now();
+    }
+  } catch (e) { /* ignore */ }
+}
+
+pollConsole(); pollState();
+setInterval(pollConsole, 700);
+setInterval(pollState, 1000);
+</script>
+</body>
+</html>

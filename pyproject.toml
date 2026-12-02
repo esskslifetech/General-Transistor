@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "generaltransistor"
+version = "1.0.0"
+description = "General-Transistor - a quadrillions-of-transistors fabric simulator for robotics, AI/ML and supercomputing workloads"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [
+    { name = "Kanishk Soni (K-S)", email = "esskslifetech@gmail.com" },
+]
+maintainers = [{ name = "ESS KS Life Tech" }]
+keywords = [
+    "transistor",
+    "simulation",
+    "device-physics",
+    "thermal",
+    "dvfs",
+    "neural-network",
+    "robotics",
+    "hpc",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+
+[project.scripts]
+generaltransistor = "generaltransistor.cli:main"
+gt = "generaltransistor.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/esskslifetech/General-Transistor"
+Repository = "https://github.com/esskslifetech/General-Transistor"
+Issues = "https://github.com/esskslifetech/General-Transistor/issues"
+
+[tool.setuptools]
+package-dir = { "" = "python" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.setuptools.package-data]
+generaltransistor = ["assets/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

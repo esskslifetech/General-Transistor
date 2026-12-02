@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>General-Transistor - virtual display</title>
+<style>
+  :root {
+    --bg: #07080d;
+    --panel: #10131c;
+    --line: #23304a;
+    --text: #cfd8ea;
+    --dim: #7b88a3;
+    --accent: #6ec6ff;
+    --good: #46dc8c;
+    --warn: #f0c85a;
+    --hot: #f0604b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(circle at 30% 0%, #101828 0%, #07080d 60%);
+    color: var(--text); font-family: "Cascadia Mono", "SF Mono", Consolas, monospace;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 18px;
+  }
+  header { width: 100%; max-width: 1180px; display: flex; align-items: baseline;
+           justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+  h1 { font-size: 15px; letter-spacing: 3px; margin: 0; color: var(--accent); font-weight: 600; }
+  header .meta { font-size: 11px; color: var(--dim); letter-spacing: 1px; }
+  .layout { display: flex; gap: 16px; width: 100%; max-width: 1180px; align-items: flex-start; }
+  .screen { flex: 1 1 auto; background: #000; border: 1px solid var(--line);
+            border-radius: 8px; padding: 8px; box-shadow: 0 0 40px rgba(30,140,255,.08); }
+  canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; border-radius: 4px; }
+  .side { width: 320px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card h2 { font-size: 10px; letter-spacing: 2px; color: var(--dim); margin: 0 0 8px;
+             text-transform: uppercase; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; gap: 10px; }
+  .row span:first-child { color: var(--dim); }
+  .row span:last-child { color: var(--text); text-align: right; }
+  .bar { height: 6px; background: #1b2233; border-radius: 3px; overflow: hidden; margin: 6px 0 2px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--good);
+             transition: width .25s ease; }
+  .bar.thermal > i { background: var(--hot); }
+  .bar.clock > i { background: var(--accent); }
+  .big { font-size: 22px; letter-spacing: 1px; color: #fff; }
+  .unit { font-size: 11px; color: var(--dim); }
+  footer { margin-top: 10px; font-size: 10px; color: #55617a; letter-spacing: 1px; }
+  .ok { color: var(--good); }
+  .ctl { padding: 5px 0; }
+  .ctl label { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim);
+               letter-spacing: .5px; }
+  .ctl label b { color: var(--text); font-weight: 500; }
+  input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; margin: 6px 0 2px;
+                      background: #1b2233; border-radius: 2px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px;
+      border-radius: 50%; background: var(--accent); cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 11px; height: 11px; border: 0;
+      border-radius: 50%; background: var(--accent); cursor: pointer; }
+  .scrubwrap { width: 100%; max-width: 1180px; margin-top: 12px; background: var(--panel);
+               border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .scrubwrap h2 { font-size: 10px; letter-spacing: 2px; color: var(--dim); margin: 0 0 8px;
+                  text-transform: uppercase; font-weight: 600; }
+  #scrub { width: 100%; height: auto; display: block; image-rendering: pixelated;
+           cursor: crosshair; border-radius: 4px; }
+  #scrubber { margin-top: 8px; }
+  .mini { font-size: 10px; color: var(--dim); }
+  button.act { background: #1a2333; color: var(--text); border: 1px solid var(--line);
+               border-radius: 4px; padding: 4px 8px; font: inherit; font-size: 10px;
+               letter-spacing: 1px; cursor: pointer; }
+  button.act:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>GENERAL-TRANSISTOR // VIRTUAL DISPLAY</h1>
+  <div class="meta" id="meta">connecting...</div>
+</header>
+
+<div class="layout">
+  <div class="screen">
+    <canvas id="screen" width="640" height="560"></canvas>
+  </div>
+  <div class="side">
+    <div class="card">
+      <h2>fabric</h2>
+      <div class="big" id="total">-</div>
+      <div class="unit" id="totalUnit">transistors</div>
+      <div class="row"><span>active</span><span id="active">-</span></div>
+      <div class="row"><span>switches / frame</span><span id="switches">-</span></div>
+      <div class="row"><span>silicon area</span><span id="area">-</span></div>
+      <div class="row"><span>alignment</span><span class="ok" id="align">-</span></div>
+    </div>
+    <div class="card">
+      <h2>power</h2>
+      <div class="big" id="power">-</div>
+      <div class="unit" id="powerUnit">of budget</div>
+      <div class="bar"><i id="powerBar"></i></div>
+      <div class="row"><span>dynamic</span><span id="dynamic">-</span></div>
+      <div class="row"><span>leakage</span><span id="leakage">-</span></div>
+      <div class="row"><span>density</span><span id="density">-</span></div>
+    </div>
+    <div class="card">
+      <h2>thermal / clock</h2>
+      <div class="big" id="temp">-</div>
+      <div class="unit">junction peak</div>
+      <div class="bar thermal"><i id="tempBar"></i></div>
+      <div class="row"><span>clock</span><span id="clock">-</span></div>
+      <div class="row"><span>vdd</span><span id="vdd">-</span></div>
+      <div class="bar clock"><i id="clockBar"></i></div>
+    </div>
+    <div class="card">
+      <h2>throughput</h2>
+      <div class="big" id="ops">-</div>
+      <div class="unit" id="opsUnit">MAC/s (modelled)</div>
+      <div class="row"><span>flops</span><span id="flops">-</span></div>
+      <div class="row"><span>efficiency</span><span id="eff">-</span></div>
+      <div class="row"><span>executed / frame</span><span id="exec">-</span></div>
+    </div>
+    <div class="card">
+      <h2>workload</h2>
+      <div id="wl" class="row" style="flex-direction:column;align-items:flex-start;gap:4px"></div>
+    </div>
+    <div class="card" id="tenantCard" style="display:none">
+      <h2>tenants / schedule</h2>
+      <div id="tenants"></div>
+      <div class="row"><span>overload</span><span id="overload">-</span></div>
+      <div class="row"><span>capacity</span><span id="capacity">-</span></div>
+      <div class="row"><span>invariants</span><span class="ok" id="checks">-</span></div>
+    </div>
+    <div class="card">
+      <h2>live controls</h2>
+      <div id="controls"></div>
+    </div>
+    <div class="card">
+      <h2>sector <span id="selName">-</span></h2>
+      <div id="sector" class="mini">click the strip below to inspect a sector</div>
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <button class="act" id="faultBtn">fault</button>
+        <button class="act" id="repairBtn">repair</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scrubwrap">
+  <h2>frame trace &middot; scrub and click a sector</h2>
+  <canvas id="scrub" width="640" height="170"></canvas>
+  <input type="range" id="scrubber" min="0" max="0" value="0" />
+  <div class="mini" id="scrubInfo">live</div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const canvas = $("screen");
+const ctx = canvas.getContext("2d");
+const img = new Image();
+
+function fmt(v, unit = "") {
+  const a = Math.abs(v);
+  const steps = [[1e24,"Y"],[1e21,"Z"],[1e18,"E"],[1e15,"P"],[1e12,"T"],[1e9,"G"],[1e6,"M"],[1e3,"K"]];
+  for (const [d, s] of steps) if (a >= d) return (v / d).toFixed(3) + s + unit;
+  return v.toFixed(3) + unit;
+}
+
+function setText(id, text) { const el = $(id); if (el) el.textContent = text; }
+
+let lastFrame = -1;
+
+// ---- live controls -------------------------------------------------------
+const CTRL = {
+  cooling_w_cm2:      { label: "cooling", min: 20, max: 300, step: 5, unit: "W/cm2" },
+  power_budget_w:     { label: "power budget", min: 5e5, max: 20e6, step: 25e4, unit: "W",
+                        fmt: (v) => (v / 1e6).toFixed(2) + " MW" },
+  clock_ghz:          { label: "nominal clock", min: 1, max: 6, step: 0.1, unit: "GHz" },
+  temp_ambient_c:     { label: "ambient", min: -30, max: 70, step: 1, unit: "C" },
+  utilization:        { label: "utilization", min: 0.2, max: 1, step: 0.02, unit: "" },
+  turbo_frac:         { label: "turbo headroom", min: 0, max: 0.6, step: 0.02, unit: "" },
+  neutron_flux_cm2_h: { label: "neutron flux", min: 10, max: 5000, step: 10, unit: "/cm2/h" },
+  wire_energy_frac:   { label: "wire energy", min: 0, max: 1, step: 0.05, unit: "x gate" },
+  pdn_droop_frac:     { label: "pdn droop", min: 0, max: 0.003, step: 0.0001, unit: "/Wcm2" },
+};
+let dragging = null;
+let ctlTimer = null;
+
+function buildControls(ctl) {
+  const box = $("controls");
+  if (box.dataset.ready) return;
+  box.innerHTML = Object.entries(CTRL).filter(([k]) => k in ctl).map(([k, c]) => `
+    <div class="ctl">
+      <label><span>${c.label}</span><b id="v_${k}"></b></label>
+      <input type="range" id="c_${k}" data-key="${k}"
+             min="${c.min}" max="${c.max}" step="${c.step}" />
+    </div>`).join("");
+  box.dataset.ready = "1";
+  box.querySelectorAll("input[type=range]").forEach((el) => {
+    el.addEventListener("pointerdown", () => { dragging = el.dataset.key; });
+    el.addEventListener("input", () => {
+      const c = CTRL[el.dataset.key];
+      $(`v_${el.dataset.key}`).textContent = c.fmt ? c.fmt(+el.value) :
+        (+el.value).toFixed(c.step < 0.01 ? 4 : 2) + " " + c.unit;
+      clearTimeout(ctlTimer);
+      ctlTimer = setTimeout(() => pushControl(el.dataset.key, +el.value), 120);
+    });
+  });
+}
+
+function pushControl(key, value) {
+  fetch(`/control?key=${encodeURIComponent(key)}&value=${encodeURIComponent(value)}`,
+        { cache: "no-store" })
+    .then((r) => r.json())
+    .then((d) => { if (!d.ok) setText("meta", "control rejected: " + key); })
+    .catch(() => {});
+}
+
+function syncControls(ctl) {
+  if (!ctl) return;
+  buildControls(ctl);
+  for (const [k, c] of Object.entries(CTRL)) {
+    if (dragging === k) continue;
+    const el = $(`c_${k}`);
+    if (!el || !(k in ctl)) continue;
+    el.value = String(ctl[k]);
+    $(`v_${k}`).textContent = c.fmt ? c.fmt(ctl[k]) : (+ctl[k]).toFixed(c.step < 0.01 ? 4 : 2) +
+      " " + c.unit;
+  }
+}
+
+window.addEventListener("pointerup", () => { dragging = null; });
+
+// ---- trace ring, scrubber, sector drill-down -----------------------------
+const SCRUB_MAX = 150;
+const MAPH = 128;
+let ring = [];
+let cols = 32, rows = 16;
+let scrubAt = -1;
+let selSector = -1;
+const scrub = $("scrub");
+const sctx = scrub.getContext("2d");
+
+function heat(t) {
+  const r = Math.max(0, Math.min(255, 30 + 300 * t));
+  const g = Math.max(0, Math.min(255, 14 + 190 * t * t));
+  const b = Math.max(8, 90 - 70 * t);
+  return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+
+function pushHistory(m) {
+  const s = m.sectors;
+  if (!s || !s.duty) return;
+  cols = s.cols || cols;
+  rows = s.rows || rows;
+  ring.push({ frame: m.frame, duty: s.duty, temp: s.temp, dead: s.dead || [] });
+  if (ring.length > SCRUB_MAX) ring.shift();
+  const el = $("scrubber");
+  el.max = String(Math.max(0, ring.length - 1));
+  if (scrubAt < 0) el.value = el.max;
+  drawScrub();
+}
+
+function drawScrub() {
+  if (!ring.length) return;
+  const idx = scrubAt < 0 ? ring.length - 1 : Math.min(scrubAt, ring.length - 1);
+  const fr = ring[idx];
+  const cw = scrub.width / cols, chh = MAPH / rows;
+  sctx.fillStyle = "#07080d";
+  sctx.fillRect(0, 0, scrub.width, scrub.height);
+  const temps = fr.temp || [];
+  const lo = Math.min(...temps), hi = Math.max(...temps);
+  const span = Math.max(1, hi - lo);
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const i = y * cols + x;
+      const dead = fr.dead[i];
+      sctx.fillStyle = dead ? "#b8323c" : heat(((temps[i] || lo) - lo) / span);
+      sctx.fillRect(x * cw + 0.5, y * chh + 0.5, cw - 1, chh - 1);
+    }
+  }
+  if (selSector >= 0) {
+    sctx.strokeStyle = "#6ec6ff";
+    sctx.lineWidth = 2;
+    sctx.strokeRect((selSector % cols) * cw, Math.floor(selSector / cols) * chh, cw, chh);
+  }
+  // temperature sparkline over the whole ring
+  const base = MAPH + 6, sh = scrub.height - base - 4;
+  let tmax = 1;
+  ring.forEach((f) => { tmax = Math.max(tmax, Math.max(...f.temp)); });
+  sctx.strokeStyle = "#f0604b";
+  sctx.lineWidth = 1.5;
+  sctx.beginPath();
+  ring.forEach((f, i) => {
+    const px = (i / Math.max(1, ring.length - 1)) * (scrub.width - 2) + 1;
+    const py = base + sh - (Math.max(...f.temp) / tmax) * sh;
+    if (i === 0) sctx.moveTo(px, py); else sctx.lineTo(px, py);
+  });
+  sctx.stroke();
+  const mx = (idx / Math.max(1, ring.length - 1)) * (scrub.width - 2) + 1;
+  sctx.strokeStyle = "#6ec6ff";
+  sctx.beginPath();
+  sctx.moveTo(mx, base - 2);
+  sctx.lineTo(mx, scrub.height - 2);
+  sctx.stroke();
+  setText("scrubInfo", `frame ${fr.frame} · ${idx + 1}/${ring.length} buffered · ` +
+          `max ${Math.max(...fr.temp).toFixed(1)} C · ${cols}x${rows} = ${cols * rows} sectors`);
+}
+
+$("scrubber").addEventListener("input", (e) => {
+  const v = +e.target.value;
+  scrubAt = v >= ring.length - 1 ? -1 : v;
+  drawScrub();
+});
+
+scrub.addEventListener("click", (e) => {
+  const r = scrub.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * scrub.width;
+  const y = (e.clientY - r.top) / r.height * scrub.height;
+  if (y > MAPH) return;
+  const cx = Math.floor(x / (scrub.width / cols));
+  const cy = Math.floor(y / (MAPH / rows));
+  if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) return;
+  selectSector(cy * cols + cx);
+});
+
+function selectSector(idx) {
+  selSector = idx;
+  drawScrub();
+  fetch(`/sector/${idx}.json`, { cache: "no-store" })
+    .then((r) => r.json())
+    .then((s) => {
+      if (!s || s.index === undefined) return;
+      setText("selName", `#${s.index} (${s.col},${s.row})`);
+      const tiles = (s.tiles || []).slice(0, 3).map((t) =>
+        `${t.delay_ps.toFixed(1)}ps/${t.ion_ua.toFixed(1)}uA`).join(" ");
+      $("sector").innerHTML = [
+        ["owner", s.owner_name],
+        ["tag", s.tag],
+        ["duty", s.duty.toFixed(4)],
+        ["mask", s.mask.toFixed(3)],
+        ["power", s.power_w.toFixed(0) + " W"],
+        ["density", s.density_w_cm2.toFixed(1) + " W/cm2"],
+        ["temp", s.temp_c.toFixed(2) + " C"],
+        ["drift", s.drift_mv.toFixed(2) + " mV"],
+        ["droop", (s.droop_v * 1e3).toFixed(1) + " mV"],
+        ["transistors", fmt(s.transistors)],
+        ["device smp", `${tiles || "none"} · ${s.tiles_source || "n/a"}`],
+        ["state", s.dead ? "FAULTED" : (s.spare ? "spare" : "live")],
+      ].map(([k, v]) => `<div class="row" style="width:100%"><span>${k}</span>` +
+                        `<span>${v}</span></div>`).join("");
+    })
+    .catch(() => {});
+}
+
+$("faultBtn").addEventListener("click", () => {
+  if (selSector < 0) return;
+  fetch(`/fault?index=${selSector}&dead=1`).then((r) => r.json())
+    .then(() => selectSector(selSector)).catch(() => {});
+});
+$("repairBtn").addEventListener("click", () => {
+  if (selSector < 0) return;
+  fetch(`/fault?index=${selSector}&dead=0`).then((r) => r.json())
+    .then(() => selectSector(selSector)).catch(() => {});
+});
+
+// ---- invariant report ----------------------------------------------------
+let lastCheck = 0;
+function pollValidate() {
+  if (Date.now() - lastCheck < 3000) return;
+  lastCheck = Date.now();
+  fetch("/validate.json", { cache: "no-store" }).then((r) => r.json()).then((v) => {
+    setText("checks", `${v.passed}/${v.passed + v.failed} hold`);
+  }).catch(() => {});
+}
+
+function renderTenants(m) {
+  const card = $("tenantCard");
+  if (!m.multi_tenant) { card.style.display = "none"; return; }
+  card.style.display = "";
+  const sc = m.scheduler || {};
+  $("tenants").innerHTML = (m.tenants || []).map((t) => `
+    <div class="row" style="margin-top:2px"><span>${t.name}</span>` +
+    `<span>${t.sectors} sec · ${(100 * t.satisfaction).toFixed(0)}%</span></div>
+    <div class="bar"><i style="width:${Math.min(100, 100 * t.satisfaction)}%"` +
+    ` class="${t.satisfaction < t.slo ? "thermal" : ""}"></i></div>`).join("");
+  setText("overload", (sc.overload || 0).toFixed(2) + " x die");
+  setText("capacity", fmt(sc.capacity_mac_s || 0) + " MAC/s");
+}
+
+function tick() {
+  fetch("/state.json", { cache: "no-store" })
+    .then((r) => r.json())
+    .then((m) => {
+      const f = m.fabric || {}, p = m.power || {}, t = m.thermal || {},
+            c = m.clock || {}, q = m.perf || {}, a = m.alignment || {},
+            d = m.device || {};
+      const rl = m.reliability || {};
+      setText("meta", `FRAME ${m.frame ?? 0} · ${m.workload} · ${m.engine} engine · hash ${a.state_hash}` +
+        (f.retention ? " · RETENTION (leakage above cap, gated)" : ""));
+      $("meta").style.color = f.retention ? "#ff6b6b" : "";
+      setText("total", fmt(f.total_transistors));
+      setText("active", fmt(f.active_transistors) + "  (" + (100 * (f.active_fraction || 0)).toFixed(3) + "%)");
+      setText("switches", fmt(f.switches_per_frame) + "/frame");
+      setText("area", (f.area_cm2 || 0).toLocaleString(undefined, {maximumFractionDigits: 0}) + " cm²");
+      setText("align", a.lattice_bits ? `${a.lattice_bits.toFixed(0)}-bit lattice · skew ${a.skew_cycles}` : "-");
+      setText("power", ((p.total_w || 0) / 1e6).toFixed(3) + " MW");
+      setText("powerUnit", `of ${((p.budget_w || 0) / 1e6).toFixed(1)} MW budget · wire ${((p.wire_w || 0) / 1e6).toFixed(2)} MW`);
+      setText("dynamic", ((p.dynamic_w || 0) / 1e6).toFixed(2) + " MW");
+      setText("leakage", ((p.leakage_w || 0) / 1e6).toFixed(2) + " MW");
+      setText("density", (p.density_w_cm2 || 0).toFixed(1) + " W/cm²");
+      $("powerBar").style.width = Math.min(100, 100 * (p.total_w || 0) / (p.budget_w || 1)) + "%";
+      setText("temp", (t.max_c || 0).toFixed(1) + " °C");
+      $("tempBar").style.width = Math.min(100, 100 * (t.max_c || 0) / (t.junction_limit_c || 100)) + "%";
+      setText("clock", (c.ghz || 0).toFixed(2) + " GHz");
+      setText("vdd", (c.vdd_v || 0).toFixed(3) + " V · droop " + ((c.vdd_droop_v || 0) * 1e3).toFixed(1) + " mV");
+      $("clockBar").style.width = Math.min(100, 100 * (c.throttle || 0)) + "%";
+      setText("ops", fmt(q.mac_s || 0));
+      setText("opsUnit", "MAC/s modelled · " + fmt(q.flops || 0) + " FLOPS");
+      setText("flops", fmt(q.flops || 0));
+      setText("eff", fmt(q.mac_per_j || 0) + " MAC/J");
+      setText("exec", fmt(q.executed_macs || 0) + " MAC");
+      const wl = m.workload_data || {};
+      $("wl").innerHTML = Object.entries(wl).slice(0, 8).map(([k, v]) =>
+        `<div class="row" style="width:100%"><span>${k}</span><span>${
+          typeof v === "number" ? (Number.isInteger(v) ? v : v.toFixed(4)) : v}</span></div>`).join("");
+      setText("foot", `ESS KS LIFE TECH · GENERAL-TRANSISTOR ${m.version || "1.0.0"} · ` +
+        `devices modelled ${fmt(d.exact_devices || 0)}/frame · SER ${(rl.ser_per_s || 0).toFixed(2)}/s · ` +
+        `yield ${(rl.chiplet_yield_pct || 0).toFixed(1)}%`);
+      renderTenants(m);
+      pushHistory(m);
+      syncControls(m.controls);
+      pollValidate();
+      if (m.frame !== lastFrame) {
+        lastFrame = m.frame;
+        img.src = "/frame.png?f=" + m.frame;
+      }
+    })
+    .catch(() => setText("meta", "waiting for fabric..."));
+}
+
+// /state.json carries the control snapshot so the sliders stay in sync
+img.onload = () => {
+  // the snapshot aspect ratio is fixed by the compositor, so follow the image
+  if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 0, 0);
+};
+tick();
+setInterval(tick, 400);
+</script>
+</body>
+</html>
