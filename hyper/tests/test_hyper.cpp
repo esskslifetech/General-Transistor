@@ -4,8 +4,10 @@
 // non-zero status, which makes it usable from CTest and from a shell.
 #include "gt/hyper.hpp"
 
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -2586,9 +2588,11 @@ void test_x86_uefi_real_efi_boot() {
 // HandleProtocol(EFI_LOADED_IMAGE) must answer on the image handle.
 void test_x86_uefi_real_blockio() {
   // ---- a synthetic host-file "disk": FAT12 boot sector, 2 MiB ------------
-  char tmpname[L_tmpnam] = {};
-  const std::string diskfile = std::tmpnam(tmpname) ? std::string(tmpname)
-                                                    : std::string("gt_fat12.bin");
+  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  const std::string diskfile =
+      (std::filesystem::temp_directory_path() /
+       ("gt_fat12_" + std::to_string((long long)stamp) + ".bin"))
+          .string();
   std::vector<u8> esp(2u << 20, 0);
   esp[0] = 0xEB; esp[1] = 0x3C; esp[2] = 0x90;             // jmp short + nop
   const char* oem = "MSWIN4.1";

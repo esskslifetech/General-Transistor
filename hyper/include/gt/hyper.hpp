@@ -12,6 +12,7 @@
 #ifndef GT_HYPER_HPP
 #define GT_HYPER_HPP
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

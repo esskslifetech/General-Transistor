@@ -806,7 +806,7 @@ int main(int argc, char** argv) {
         return 1;
       }
       const char* spec = argv[++i];
-      char* colon = std::strchr(spec, ':');
+      const char* colon = std::strchr(spec, ':');
       std::string addr_s = spec;
       gt::hyper::u64 skip = 0;
       if (colon) {
@@ -867,7 +867,7 @@ int main(int argc, char** argv) {
       // Syntax: --break ADDR[:SKIP] — stop before executing ADDR, after
       // SKIP warm-up hits of that same address have been seen (default 0).
       const char* spec = argv[++i];
-      char* colon = std::strchr(spec, ':');
+      const char* colon = std::strchr(spec, ':');
       std::string addr_s = spec;
       gt::hyper::u64 skip = 0;
       if (colon) {
