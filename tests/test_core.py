@@ -888,7 +888,8 @@ def test_host_probe_and_auto_specs_are_bounded() -> None:
     assert params["workload"] == "vm"
     assert params["power_budget_w"] == 7.5e6
     assert params["cores"] == policies["safe"]["cores"]
-    assert params["vm_ram_bytes"] == policies["safe"]["vm_ram_bytes"]
+    # apply_auto_specs probes again, so free RAM may move slightly between calls
+    assert (16 << 20) <= params["vm_ram_bytes"] <= (512 << 20)
     assert params["vm_max_inst"] == policies["safe"]["vm_max_inst"]
 
     _expect_value_error(lambda: auto_specs("turbo"))
@@ -930,9 +931,12 @@ def test_vm_abi_defaults_and_params_auto_layout() -> None:
     p.vm_ipc = 3.5
     assert lib.gt_params_auto(ctypes.byref(p), AUTO_MODES["max"]) == 0
     selected = auto_specs("max")
-    for key in ("cores", "exact_tiles", "pattern_size", "vm_ram_bytes",
-                "vm_ipc", "vm_max_inst"):
+    for key in ("cores", "exact_tiles", "pattern_size", "vm_ipc",
+                "vm_max_inst"):
         assert getattr(p, key) == selected[key]
+    # the guest RAM cap follows currently-free host RAM, which can move
+    # between the native and Python probes
+    assert (16 << 20) <= p.vm_ram_bytes <= (512 << 20)
     # caller-owned scenario and guest settings survive the auto pass
     assert p.workload == 5
     assert (p.vm_isa, p.vm_abi, p.vm_console) == (1, 1, 0)
